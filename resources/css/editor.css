@@ -1,0 +1,22 @@
+@import 'grapesjs/dist/css/grapes.min.css';
+
+/*
+ * Kleine correcties op het thema van GrapesJS.
+ *
+ * De blokkenlijst toont plaatshouders als tekstblokjes; de standaardhoogte van een blok
+ * is op een icoon gemaakt en knipt die tekst af.
+ */
+.gjs-block {
+  height: auto;
+  min-height: 3.5rem;
+  padding: 0.625rem;
+}
+
+.gjs-block__media {
+  margin-bottom: 0.25rem;
+}
+
+/* De categorie Plaatshouders staat vaak onderaan; geef ze wat lucht. */
+.gjs-block-category .gjs-title {
+  font-weight: 600;
+}

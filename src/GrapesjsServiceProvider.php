@@ -2,108 +2,61 @@
 
 namespace HansDeBoeck\Grapesjs;
 
-use Illuminate\Routing\Router;
-use Illuminate\Support\Facades\Blade;
+use HansDeBoeck\Grapesjs\Editor\Inliner;
+use HansDeBoeck\Grapesjs\Editor\Ontwerpregister;
+use HansDeBoeck\Grapesjs\Editor\Plaatshouders;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 class GrapesjsServiceProvider extends ServiceProvider
 {
-    protected $routeFilePath = '/routes/laravel-grapesjs.php';
-    protected $confiFilePath = 'laravel-grapesjs.php';
-    protected $publicDirPath = 'vendor/laravel-grapesjs';
-    protected $viewDirPath = 'views/vendor/laravel-grapesjs';
-    protected $namespace = 'laravel-grapesjs';
-
-    /**
-     * Register services.
-     *
-     * @return void
-     */
-    public function register()
+    public function register(): void
     {
+        $this->mergeConfigFrom(__DIR__.'/../config/grapesjs.php', 'grapesjs');
+
+        $this->app->singleton(Inliner::class);
+        $this->app->singleton(Plaatshouders::class);
+        $this->app->singleton(Ontwerpregister::class);
     }
 
-    /**
-     * Bootstrap services.
-     *
-     * @return void
-     */
-    public function boot()
+    public function boot(): void
     {
-        $this->loadViewsFrom(realpath(__DIR__.'/resources/views/'), $this->namespace);
-        $this->mergeConfigFrom(__DIR__.'/config.php', $this->namespace);
-
-        $this->setupRoutes($this->app->router);
-
-        if ($this->app->runningInConsole()) {
-            $this->publishFiles();            
-        }
-
-        $this->setupViewDirectives();
-    }
-
-
-
-    /**
-     * Define the routes for the application.
-     *
-     * @param \Illuminate\Routing\Router $router
-     *
-     * @return void
-     */
-    protected function setupRoutes(Router $router)
-    {
-        // by default, use the routes file provided in vendor
-        $routeFilePathInUse = __DIR__.$this->routeFilePath;
-
-        // but if there's a file with the same name in routes/backpack, use that one
-        if (file_exists($path = base_path($this->routeFilePath))) {
-            $routeFilePathInUse = $path;
-        }
-
-        $this->loadRoutesFrom($routeFilePathInUse);
-    }
-
-    protected function publishFiles()
-    {
-        $this->publishes([
-            __DIR__.'/config.php' => config_path($this->confiFilePath),
-        ], [$this->namespace, 'config']);
+        $this->loadViewsFrom(__DIR__.'/../resources/views', 'grapesjs');
+        $this->registreerRoutes();
 
         $this->publishes([
-            __DIR__.'/../dist' => public_path($this->publicDirPath),
-        ], [$this->namespace, 'public', 'laravel-assets']);
+            __DIR__.'/../config/grapesjs.php' => config_path('grapesjs.php'),
+        ], 'grapesjs-config');
+
+        /*
+         * De gebouwde editor. Publiceren met --force na een update van het pakket;
+         * zonder dat blijft de oude bundel staan en zoekt niemand waarom een nieuw
+         * blok niet verschijnt.
+         */
+        $this->publishes([
+            __DIR__.'/../dist' => public_path('vendor/grapesjs'),
+        ], 'grapesjs-assets');
 
         $this->publishes([
-            __DIR__.'/resources/views' => resource_path($this->viewDirPath),
-        ], [$this->namespace, 'views']);
+            __DIR__.'/../resources/views' => resource_path('views/vendor/grapesjs'),
+        ], 'grapesjs-views');
     }
 
-    protected function setupViewDirectives()
+    /**
+     * De editor-routes.
+     *
+     * Domein en middleware komen uit de config van de app: in een multitenant-app horen ze
+     * op dezelfde host als het beheerscherm, achter dezelfde middleware die de organisatie
+     * vastzet. Het pakket bepaalt dat niet.
+     */
+    private function registreerRoutes(): void
     {
-        //To Handle error if there no icon defined for any template
-        $this->app->singleton('template-icon', function($app){ 
-            return new class {
-                public function url(){}
-            }; 
-        });
-
-        Blade::directive('templateIcon', function ($args) {
-            $args = Blade::stripParentheses($args);
-
-            return "<?php \$app->singleton('template-icon', function(\$app){ 
-                return new class {
-                    protected \$called = false;
-                
-                    public function url() {
-                        if(\$this->called) return null;
-
-                        \$this->called = true;
-
-                        return '<img src=\"' . url($args) . '\" style=\"max-width: 100%;max-height: 100%;\" />';
-                    }
-                };
-            }); ?>";
+        Route::group([
+            'domain' => config('grapesjs.routes.domein'),
+            'prefix' => config('grapesjs.routes.prefix', 'grapesjs'),
+            'middleware' => config('grapesjs.routes.middleware', ['web', 'auth']),
+        ], function (): void {
+            $this->loadRoutesFrom(__DIR__.'/routes/grapesjs.php');
         });
     }
 }
