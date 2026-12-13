@@ -22,5 +22,8 @@
         "sass-loader": "^11.0.1",
         "toastr": "^2.1.4"
     },
-    "dependencies": {}
+    "dependencies": {},
+    "overrides": {
+        "webpack": "5.104.1"
+    }
 }
