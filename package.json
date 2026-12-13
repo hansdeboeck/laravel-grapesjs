@@ -10,17 +10,22 @@
         "production": "mix --production"
     },
     "devDependencies": {
-        "axios": "^0.21",
+        "axios": "^0.36.0",
         "grapesjs": "^0.18.4",
         "grapesjs-blocks-basic": "^0.1.8",
-        "grapesjs-blocks-bootstrap4": "^0.2.3",
+        "grapesjs-blocks-bootstrap4": "^0.2.5",
         "grapesjs-tui-image-editor": "^0.1.3",
-        "laravel-mix": "^6.0.6",
-        "lodash": "^4.17.19",
-        "postcss": "^8.1.14",
-        "sass": "^1.32.12",
-        "sass-loader": "^11.0.1",
+        "laravel-mix": "^6.0.49",
+        "lodash": "^4.18.1",
+        "postcss": "^8.5.35",
+        "sass": "^1.109.0",
+        "sass-loader": "^11.1.1",
         "toastr": "^2.1.4"
     },
-    "dependencies": {}
+    "dependencies": {},
+    "overrides": {
+        "webpack": "5.105.4",
+        "websocket-driver": "^0.8.3",
+        "uuid": "^11.1.1"
+    }
 }
