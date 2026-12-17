@@ -32,3 +32,32 @@ mix.copyDirectory('src/resources/js/plugins/image-editor/svg', 'dist/svg')
 if(!mix.inProduction()){
     // mix.copyDirectory('dist', '../../../public/vendor/laravel-grapesjs')
 }
+// laravel-mix 6 writes the options of webpack-dev-server 4. Version 5 replaced
+// `https` with `server` and `onBeforeSetupMiddleware` with `setupMiddlewares`.
+mix.override(config => {
+    const devServer = config.devServer;
+
+    if (!devServer) {
+        return;
+    }
+
+    if ('https' in devServer) {
+        if (devServer.https) {
+            devServer.server = 'https';
+        }
+
+        delete devServer.https;
+    }
+
+    if (devServer.onBeforeSetupMiddleware) {
+        const before = devServer.onBeforeSetupMiddleware;
+
+        delete devServer.onBeforeSetupMiddleware;
+
+        devServer.setupMiddlewares = (middlewares, server) => {
+            before(server);
+
+            return middlewares;
+        };
+    }
+});
