@@ -9,6 +9,7 @@
     },
     "devDependencies": {
         "axios": "^0.36.0",
+        "browserslist": "^4.29.6",
         "grapesjs": "^0.19.5",
         "grapesjs-blocks-basic": "^0.1.8",
         "grapesjs-blocks-bootstrap4": "^0.2.5",

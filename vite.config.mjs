@@ -1,7 +1,8 @@
 import { cpSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { transform } from 'lightningcss';
+import browserslist from 'browserslist';
+import { browserslistToTargets, transform } from 'lightningcss';
 import * as sass from 'sass';
 import { defineConfig } from 'vite';
 
@@ -50,8 +51,12 @@ const packageImporter = {
 
 // Build dist/assets/editor.css with Sass. The url()s stay as they are, so the
 // icon font of GrapesJS keeps pointing to ../fonts/ (Vite would inline it).
+//
+// Vendor prefixes follow browserslist, as autoprefixer did under Mix: the
+// "browserslist" key in package.json or a .browserslistrc, else "defaults".
 const editorCss = () => {
     let css = '';
+    const targets = browserslistToTargets(browserslist(undefined, { path: root }));
 
     return {
         name: 'laravel-grapesjs-css',
@@ -71,7 +76,7 @@ const editorCss = () => {
         },
         generateBundle(options) {
             const minify = this.environment.config.build.minify !== false;
-            const { code } = transform({ filename: 'editor.css', code: Buffer.from(css), minify });
+            const { code } = transform({ filename: 'editor.css', code: Buffer.from(css), minify, targets });
 
             this.emitFile({ type: 'asset', fileName: 'assets/editor.css', source: code });
         },
@@ -90,9 +95,8 @@ const extractLicenses = () => {
             comments.clear();
         },
         transform(code, id) {
-            for (const [comment] of code.matchAll(/\/\*![\s\S]*?\*\//g)) {
-                if (!comments.has(comment)) comments.set(comment, id);
-            }
+            const found = [...code.matchAll(/\/\*![\s\S]*?\*\//g)].map(([comment]) => comment);
+            if (found.length) comments.set(id, found);
         },
         generateBundle(_, bundle) {
             const chunk = bundle['assets/editor.js'];
@@ -102,7 +106,8 @@ const extractLicenses = () => {
             this.emitFile({
                 type: 'asset',
                 fileName: 'assets/editor.js.LICENSE.txt',
-                source: [...comments.keys()].join('\n\n') + '\n',
+                // In the order of the modules in the bundle, so every build gives the same file.
+                source: [...new Set(chunk.moduleIds.flatMap((id) => comments.get(id) || []))].join('\n\n') + '\n',
             });
         },
     };

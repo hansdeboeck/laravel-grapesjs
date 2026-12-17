@@ -1,8 +1,8 @@
+/*! grapesjs - 0.19.5 */
+
 /*! grapesjs-blocks-basic - 0.1.8 */
 
 /*! For license information please see grapesjs-blocks-bootstrap4.min.js.LICENSE.txt */
-
-/*! grapesjs - 0.19.5 */
 
 /*!
  * jQuery JavaScript Library v3.6.0
