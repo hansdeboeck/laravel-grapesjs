@@ -81,6 +81,11 @@ pluginsOpts = {
 };
 
 config.plugins = plugins
+
+// GrapesJS 0.19 writes <!DOCTYPE html> in the canvas frame (standards mode).
+// 0.18 left it out, so the canvas rendered in quirks mode, where an element
+// with height: 100% (like the iframe component) fills the page. Keep that.
+config.canvas = { frameContent: '', ...(config.canvas || {}) }
 config.pluginsOpts = pluginsOpts
 
 let editor = grapesjs.init(config);
