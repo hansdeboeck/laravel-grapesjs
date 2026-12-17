@@ -1,7 +1,3 @@
-let config = window.editorConfig;
-
-if(Object.keys(config).length === 0){
-	throw new Error('No config found');
-}else{
-	require('./gjs')
-}
+// The check runs first: without a config the editor is not loaded.
+import './config-check'
+import './gjs'

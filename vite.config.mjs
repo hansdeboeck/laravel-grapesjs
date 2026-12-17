@@ -1,0 +1,127 @@
+import { cpSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { transform } from 'lightningcss';
+import * as sass from 'sass';
+import { defineConfig } from 'vite';
+
+/*
+ | The editor is one script and one stylesheet that Laravel publishes from
+ | dist/ to public/vendor/laravel-grapesjs (tag "public"):
+ |
+ | - dist/assets/editor.js and editor.css, loaded with a plain <script> and <link>
+ | - dist/fonts: the GrapesJS icon font, referenced from editor.css as ../fonts/
+ | - dist/svg: the icons of the image editor
+ |
+ | npm run prod builds it, npm run watch rebuilds on every change.
+ */
+
+const root = dirname(fileURLToPath(import.meta.url));
+
+// Copy the fonts and the svg icons next to the build.
+const copyStatic = () => ({
+    name: 'laravel-grapesjs-static',
+    apply: 'build',
+    writeBundle() {
+        cpSync(join(root, 'node_modules/grapesjs/dist/fonts'), join(root, 'dist/fonts'), { recursive: true });
+        cpSync(join(root, 'src/resources/js/plugins/image-editor/svg'), join(root, 'dist/svg'), { recursive: true });
+    },
+});
+
+// Resolve `@import 'package'` and `@import 'package/file'` from node_modules,
+// with the "sass" or "style" field of the package, as webpack did.
+const packageImporter = {
+    findFileUrl(url) {
+        if (url.startsWith('.') || url.startsWith('/') || url.includes(':')) return null;
+
+        const parts = url.split('/');
+        const name = url.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+        const rest = url.slice(name.length + 1);
+        const dir = join(root, 'node_modules', name);
+
+        if (rest) return pathToFileURL(join(dir, rest));
+
+        const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+        const file = pkg.sass || pkg.style;
+
+        return file ? pathToFileURL(join(dir, file)) : null;
+    },
+};
+
+// Build dist/assets/editor.css with Sass. The url()s stay as they are, so the
+// icon font of GrapesJS keeps pointing to ../fonts/ (Vite would inline it).
+const editorCss = () => {
+    let css = '';
+
+    return {
+        name: 'laravel-grapesjs-css',
+        apply: 'build',
+        buildStart() {
+            const result = sass.compile(join(root, 'src/resources/scss/gjs.scss'), {
+                importers: [packageImporter],
+                quietDeps: true,
+                silenceDeprecations: ['import', 'global-builtin'],
+            });
+
+            for (const url of result.loadedUrls) {
+                if (url.protocol === 'file:') this.addWatchFile(fileURLToPath(url));
+            }
+
+            css = result.css;
+        },
+        generateBundle(options) {
+            const minify = this.environment.config.build.minify !== false;
+            const { code } = transform({ filename: 'editor.css', code: Buffer.from(css), minify });
+
+            this.emitFile({ type: 'asset', fileName: 'assets/editor.css', source: code });
+        },
+    };
+};
+
+// Put the /*! license comments of the bundled packages in editor.js.LICENSE.txt,
+// with a pointer to that file at the top of editor.js (as webpack did).
+const extractLicenses = () => {
+    const comments = new Map();
+
+    return {
+        name: 'laravel-grapesjs-licenses',
+        apply: 'build',
+        buildStart() {
+            comments.clear();
+        },
+        transform(code, id) {
+            for (const [comment] of code.matchAll(/\/\*![\s\S]*?\*\//g)) {
+                if (!comments.has(comment)) comments.set(comment, id);
+            }
+        },
+        generateBundle(_, bundle) {
+            const chunk = bundle['assets/editor.js'];
+            if (!chunk || chunk.type !== 'chunk' || comments.size === 0) return;
+
+            chunk.code = '/*! For license information please see editor.js.LICENSE.txt */\n' + chunk.code;
+            this.emitFile({
+                type: 'asset',
+                fileName: 'assets/editor.js.LICENSE.txt',
+                source: [...comments.keys()].join('\n\n') + '\n',
+            });
+        },
+    };
+};
+
+export default defineConfig(({ mode }) => ({
+    base: './',
+    publicDir: false,
+    plugins: [editorCss(), copyStatic(), extractLicenses()],
+    build: {
+        outDir: 'dist',
+        emptyOutDir: true,
+        sourcemap: mode === 'development',
+        minify: mode !== 'development',
+        lib: {
+            entry: resolve(root, 'src/resources/js/index.js'),
+            formats: ['iife'],
+            name: 'LaravelGrapesjs',
+            fileName: () => 'assets/editor.js',
+        },
+    },
+}));
