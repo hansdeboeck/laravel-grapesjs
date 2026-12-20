@@ -1,6 +1,6 @@
 import grapesjs from 'grapesjs';
-import 'grapesjs-blocks-basic';
-import 'grapesjs-blocks-bootstrap4';
+import BasicBlocks from 'grapesjs-blocks-basic';
+import Bootstrap4Blocks from 'grapesjs-blocks-bootstrap4';
 import CodeEditor from "./plugins/code-editor"
 import ExtraButtons from "./plugins/extra-buttons"
 import ImageEditor from "./plugins/image-editor"
@@ -24,13 +24,15 @@ let plugins = []
 let pluginsOpts = {}
 
 if(config.pluginManager.basicBlocks){
-	plugins.push('gjs-blocks-basic')
-	pluginsOpts['gjs-blocks-basic'] = config.pluginManager.basicBlocks;
+	// Since 1.0 the plugin is an exported function, it no longer registers
+	// itself as 'gjs-blocks-basic' on the global plugin manager.
+	plugins.push(BasicBlocks)
+	pluginsOpts[BasicBlocks] = config.pluginManager.basicBlocks;
 }
 
 if(config.pluginManager.bootstrap4Blocks){
-	plugins.push('grapesjs-blocks-bootstrap4')
-	pluginsOpts['grapesjs-blocks-bootstrap4'] = config.pluginManager.bootstrap4Blocks;
+	plugins.push(Bootstrap4Blocks)
+	pluginsOpts[Bootstrap4Blocks] = config.pluginManager.bootstrap4Blocks;
 }
 
 if(config.pluginManager.codeEditor){	
@@ -75,7 +77,9 @@ pluginsOpts = {
 	[SaveButton]: {},
 	[BackButton]: {},
 	[DeviceButtons]: {},
-	[PluginsLoader]: config.pluginManager.pluginsLoader,
+	// GrapesJS 0.23 spreads plugin options into an object, so pass the list
+	// under a key instead of as the options themselves.
+	[PluginsLoader]: { plugins: config.pluginManager.pluginsLoader },
 	[StyleEditor]: {},
 	[LinkableImage]: {},
 };
