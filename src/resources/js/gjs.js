@@ -92,6 +92,34 @@ config.plugins = plugins
 config.canvas = { frameContent: '', ...(config.canvas || {}) }
 config.pluginsOpts = pluginsOpts
 
+// Since GrapesJS 0.19 the remote storage takes its settings from
+// storageManager.options.remote and stores the project data (pages, styles,
+// assets). The PHP side still sends urlStore and headers at the top and
+// EditorTrait::store_gjs_data() reads the fields <id>components, <id>styles,
+// <id>css and <id>html. Map the one onto the other.
+if (config.storageManager) {
+	const { urlStore, headers, ...storageManager } = config.storageManager
+	const prefix = storageManager.id || ''
+
+	config.storageManager = {
+		...storageManager,
+		options: {
+			...(storageManager.options || {}),
+			remote: {
+				urlStore,
+				headers,
+				onStore: (data, editor) => ({
+					[`${prefix}components`]: JSON.stringify(editor.getComponents()),
+					[`${prefix}styles`]: JSON.stringify(editor.getStyle()),
+					[`${prefix}css`]: editor.getCss(),
+					[`${prefix}html`]: editor.getHtml(),
+				}),
+				...((storageManager.options || {}).remote || {}),
+			},
+		},
+	}
+}
+
 let editor = grapesjs.init(config);
 
 if(config.exposeApi){
