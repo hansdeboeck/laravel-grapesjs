@@ -1,4 +1,7 @@
-export default (editor, plugins = []) => {
+export default (editor, opts = {}) => {
+  // The list comes as { plugins: [...] }; a bare array is still accepted.
+  const plugins = Array.isArray(opts) ? opts : opts.plugins;
+
   if(!plugins || !Array.isArray(plugins) || !plugins.length) return;
 
   plugins.forEach(plugin => {
