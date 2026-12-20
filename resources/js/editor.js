@@ -1,6 +1,7 @@
 import grapesjs from 'grapesjs'
 import presetNewsletter from 'grapesjs-preset-newsletter'
 import presetWebpage from 'grapesjs-preset-webpage'
+import inlineStijl from './inline-stijl.js'
 
 import '../css/editor.css'
 
@@ -38,7 +39,9 @@ function start(houder, config) {
       autoAdd: true,
     },
 
-    plugins: [nieuwsbrief ? presetNewsletter : presetWebpage],
+    // inlineStijl eerst: de presets en de blokken lezen hun html daarna al met de
+    // parser die de style-attributen laat zoals ze zijn.
+    plugins: [inlineStijl, nieuwsbrief ? presetNewsletter : presetWebpage],
     pluginsOpts: {
       [nieuwsbrief ? 'grapesjs-preset-newsletter' : 'grapesjs-preset-webpage']: {
         // De importknop laat iemand ruwe html plakken. Die html komt daarna wel door
