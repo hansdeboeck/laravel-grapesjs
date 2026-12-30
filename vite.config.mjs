@@ -11,7 +11,6 @@ import { defineConfig } from 'vite';
  | dist/ to public/vendor/laravel-grapesjs (tag "public"):
  |
  | - dist/assets/editor.js and editor.css, loaded with a plain <script> and <link>
- | - dist/fonts: the GrapesJS icon font, referenced from editor.css as ../fonts/
  | - dist/svg: the icons of the image editor
  |
  | npm run prod builds it, npm run watch rebuilds on every change.
@@ -19,12 +18,12 @@ import { defineConfig } from 'vite';
 
 const root = dirname(fileURLToPath(import.meta.url));
 
-// Copy the fonts and the svg icons next to the build.
+// Copy the svg icons of the image editor next to the build. GrapesJS 0.21.2
+// dropped its icon font (dist/fonts), its css no longer references one.
 const copyStatic = () => ({
     name: 'laravel-grapesjs-static',
     apply: 'build',
     writeBundle() {
-        cpSync(join(root, 'node_modules/grapesjs/dist/fonts'), join(root, 'dist/fonts'), { recursive: true });
         cpSync(join(root, 'src/resources/js/plugins/image-editor/svg'), join(root, 'dist/svg'), { recursive: true });
     },
 });
@@ -50,7 +49,7 @@ const packageImporter = {
 };
 
 // Build dist/assets/editor.css with Sass. The url()s stay as they are, so the
-// icon font of GrapesJS keeps pointing to ../fonts/ (Vite would inline it).
+// css keeps them as written (Vite would inline them).
 //
 // Vendor prefixes follow browserslist, as autoprefixer did under Mix: the
 // "browserslist" key in package.json or a .browserslistrc, else "defaults".
@@ -79,6 +78,30 @@ const editorCss = () => {
             const { code } = transform({ filename: 'editor.css', code: Buffer.from(css), minify, targets });
 
             this.emitFile({ type: 'asset', fileName: 'assets/editor.css', source: code });
+        },
+    };
+};
+
+// grapesjs-blocks-bootstrap4 is a UMD build that only uses GrapesJS for
+// require('grapesjs').plugins.add('grapesjs-blocks-bootstrap4', plugin).
+// Since 0.23 that global registration logs a deprecation error, and the
+// require would pull in the CommonJS build of GrapesJS next to the ES module
+// (GrapesJS twice in the bundle). Give the package a grapesjs whose
+// plugins.add() returns the plugin, so its default export is the plugin
+// function that gjs.js passes to init({ plugins }).
+const bootstrap4Shim = () => {
+    const id = '\0laravel-grapesjs-bootstrap4-grapesjs';
+
+    return {
+        name: 'laravel-grapesjs-bootstrap4-shim',
+        enforce: 'pre',
+        resolveId(source, importer) {
+            if (source === 'grapesjs' && importer && importer.includes('/node_modules/grapesjs-blocks-bootstrap4/')) return id;
+            return null;
+        },
+        load(file) {
+            if (file !== id) return null;
+            return 'const grapesjs = { plugins: { add: (id, plugin) => plugin } };\nexport const plugins = grapesjs.plugins;\nexport default grapesjs;\n';
         },
     };
 };
@@ -116,7 +139,7 @@ const extractLicenses = () => {
 export default defineConfig(({ mode }) => ({
     base: './',
     publicDir: false,
-    plugins: [editorCss(), copyStatic(), extractLicenses()],
+    plugins: [bootstrap4Shim(), editorCss(), copyStatic(), extractLicenses()],
     build: {
         outDir: 'dist',
         emptyOutDir: true,
