@@ -13,7 +13,8 @@ export default (editor, opts = {}) => {
     if (component.is('image')) {
       let command, icon;
 
-      if(component.closest('a') === 0){
+      // closest() returned 0 without a match up to GrapesJS 0.19, now undefined.
+      if(!component.closest('a')){
         icon = LINK_TOOL_ICON;
         command = LINK_COMMAND_ID;
       }else{
@@ -38,14 +39,15 @@ export default (editor, opts = {}) => {
   editor.Commands.add(LINK_COMMAND_ID, {
     run: (editor, sender) => {
       let component = editor.getSelected();
-      if(!component || component.closest('a') !== 0) return;
+      if(!component || component.closest('a')) return;
 
       let toolbar = component.get('toolbar');
       let toolIndex = toolbar.findIndex(item => item.command === LINK_COMMAND_ID)
       toolbar.splice(toolIndex, 1);
 
       component.set('toolbar', toolbar);
-      let new_component = component.replaceWith('<a href="#"></a>');
+      // replaceWith() returns an array since GrapesJS 0.21.
+      let new_component = [].concat(component.replaceWith('<a href="#"></a>'))[0];
       new_component.components(component = component.clone())      
 
       editor.select();
